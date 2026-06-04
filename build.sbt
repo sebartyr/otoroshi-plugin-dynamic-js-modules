@@ -1,9 +1,9 @@
 import Dependencies._
 
-ThisBuild / scalaVersion     := "2.12.13"
+ThisBuild / scalaVersion     := "2.12.20"
 ThisBuild / version          := "1.0.0-dev"
-ThisBuild / organization     := "com.cloud-apim"
-ThisBuild / organizationName := "Cloud-APIM"
+ThisBuild / organization     := "cloud.clever"
+ThisBuild / organizationName := "Clever Cloud"
 
 lazy val root = (project in file("."))
   .settings(

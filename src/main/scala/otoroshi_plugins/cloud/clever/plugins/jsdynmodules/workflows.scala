@@ -1,11 +1,10 @@
-package com.cloud.apim.otoroshi.plugins.jsdynmodules
+package otoroshi_plugins.cloud.clever.plugins.jsdynmodules
 
 import io.otoroshi.wasm4s.scaladsl.{WasmFunctionParameters, WasmSource, WasmSourceKind}
 import otoroshi.env.Env
 import otoroshi.next.workflow._
 import otoroshi.utils.syntax.implicits._
 import otoroshi.wasm.WasmConfig
-import otoroshi_plugins.com.cloud.apim.plugins.jsdynmodules.JsModulePlugin
 import play.api.libs.json._
 
 import scala.concurrent.{ExecutionContext, Future}
@@ -54,7 +53,7 @@ class RunFunctionFunction extends WorkflowFunction {
       "label" -> "Arguments"
     )
   ))
-  override def documentationCategory: Option[String]       = Some("Cloud APIM - Js dynamic modules extension")
+  override def documentationCategory: Option[String]       = Some("Clever Cloud - Js dynamic modules extension")
   override def documentationOutputSchema: Option[JsObject] = Some(Json.obj(
     "type"       -> "any",
     "description" -> "The function result"
@@ -82,7 +81,7 @@ class RunFunctionFunction extends WorkflowFunction {
       case Some((vm, localConfig)) =>
         vm.call(
           WasmFunctionParameters.ExtismFuntionCall(
-            "cloud_apim_module_plugin_execute_user_function",
+            "clever_cloud_module_plugin_execute_user_function",
             Json.obj(
               "code" -> code,
               "env" -> Json.obj(),

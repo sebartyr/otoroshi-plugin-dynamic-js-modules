@@ -1,11 +1,10 @@
-package otoroshi_plugins.com.cloud.apim.plugins.jsdynmodules
+package otoroshi_plugins.cloud.clever.plugins.jsdynmodules
 
 import akka.stream.alpakka.s3._
 import akka.stream.alpakka.s3.scaladsl.S3
 import akka.stream.scaladsl.{Sink, Source}
 import akka.stream.{Attributes, Materializer}
 import akka.util.ByteString
-import com.cloud.apim.otoroshi.plugins.jsdynmodules.WorkflowFunctionsInitializer
 import com.github.blemale.scaffeine.Scaffeine
 import io.otoroshi.wasm4s.scaladsl._
 import otoroshi.env.Env
@@ -73,12 +72,24 @@ case class JsModulePluginConfig(
      externalApiUrl: Option[String],
      externalApiHeaders: Option[Map[String, String]],
      env: Map[String, String],
+     // Plafond mémoire (pages Extism, 64 KiB) par fonction, fixé par la faas-api.
+     memoryPages: Option[Int],
 ) extends NgPluginConfig {
   override def json: JsValue = JsModulePluginConfig.format.writes(this)
+  // Source `Local` => Otoroshi charge la config de l'entité runtime partagée
+  // (memoryPages=200), incompatible avec un plafond par fonction. On
+  // reconstruit donc une WasmConfig auto-suffisante (ClassPath + memoryPages).
   def wasmConfig(): WasmConfig = {
     runtimeRef match {
       case Some(ref) =>  WasmConfig(source = WasmSource(WasmSourceKind.Local, ref, Json.obj()))
-      case None => WasmConfig(source = WasmSource(WasmSourceKind.Local, JsModulePlugin.wasmPluginId, Json.obj()))
+      case None => WasmConfig(
+        source         = WasmSource(WasmSourceKind.ClassPath, "wasm/otoroshi-plugin-dynamic-js-modules-runtime.wasm", Json.obj()),
+        memoryPages    = memoryPages.getOrElse(200),
+        wasi           = true,
+        allowedHosts   = Seq("*"),
+        authorizations = WasmAuthorizations().copy(httpAccess = true),
+        instances      = 4,
+      )
     }
   }
 }
@@ -92,6 +103,7 @@ object JsModulePluginConfig {
     None,
     None,
     Map.empty,
+    None,
   )
   val format = new Format[JsModulePluginConfig] {
     override def writes(o: JsModulePluginConfig): JsValue = Json.obj(
@@ -102,6 +114,7 @@ object JsModulePluginConfig {
       "env" -> o.env,
       "external_api_url" -> o.externalApiUrl.map(JsString.apply).getOrElse(JsNull).asValue,
       "external_api_headers" -> o.externalApiHeaders.map(map => JsObject(map.mapValues(_.json))).getOrElse(JsNull).asValue,
+      "memory_pages" -> o.memoryPages.map(n => JsNumber(BigDecimal(n))).getOrElse(JsNull).asValue,
     )
     override def reads(json: JsValue): JsResult[JsModulePluginConfig] = Try {
       JsModulePluginConfig(
@@ -111,7 +124,8 @@ object JsModulePluginConfig {
         headers = json.select("headers").asOpt[Map[String, String]].getOrElse(Map.empty),
         externalApiUrl = json.select("external_api_url").asOpt[String].filterNot(_.isBlank),
         externalApiHeaders = json.select("external_api_headers").asOpt[Map[String, String]],
-        env = json.select("env").asOpt[Map[String, String]].getOrElse(Map.empty)
+        env = json.select("env").asOpt[Map[String, String]].getOrElse(Map.empty),
+        memoryPages = json.select("memory_pages").asOpt[Int],
       )
     } match {
       case Failure(e) => JsError(e.getMessage)
@@ -121,7 +135,7 @@ object JsModulePluginConfig {
 }
 
 object JsModulePlugin {
-  val wasmPluginId = "wasm-plugin_cloud_apim_dynamic_js_modules_runtime"
+  val wasmPluginId = "wasm-plugin_clever_cloud_dynamic_js_modules_runtime"
 }
 
 class JsModulePlugin extends NgAccessValidator with NgRequestTransformer with NgBackendCall {
@@ -132,7 +146,7 @@ class JsModulePlugin extends NgAccessValidator with NgRequestTransformer with Ng
     NgStep.CallBackend,
     NgStep.TransformResponse,
   )
-  override def categories: Seq[NgPluginCategory] = Seq(NgPluginCategory.Wasm, NgPluginCategory.Custom("Cloud APIM"))
+  override def categories: Seq[NgPluginCategory] = Seq(NgPluginCategory.Wasm, NgPluginCategory.Custom("Clever Cloud"))
   override def visibility: NgPluginVisibility              = NgPluginVisibility.NgUserLand
   override def multiInstance: Boolean                      = true
   override def core: Boolean                               = false
@@ -141,7 +155,7 @@ class JsModulePlugin extends NgAccessValidator with NgRequestTransformer with Ng
   override def transformsRequest: Boolean                  = true
   override def transformsResponse: Boolean                 = true
   override def transformsError: Boolean                    = true
-  override def name: String                                = "Cloud APIM - Js Module plugin"
+  override def name: String                                = "Clever Cloud - Js Module plugin"
   override def description: Option[String]                 = "Dynamically run Js Modules without the need to compile them before".some
   override def defaultConfigObject: Option[NgPluginConfig] = JsModulePluginConfig.default.some
 
@@ -211,15 +225,15 @@ class JsModulePlugin extends NgAccessValidator with NgRequestTransformer with Ng
   override def start(env: Env): Future[Unit] = {
     implicit val ev = env
     implicit val ec = env.otoroshiExecutionContext
-    env.logger.info("[Cloud APIM] the 'Dynamic Js Module' plugin is available !")
+    env.logger.info("[Clever Cloud] the 'Dynamic Js Module' plugin is available !")
     WorkflowFunctionsInitializer.initDefaults()
     env.datastores.wasmPluginsDataStore.findById(JsModulePlugin.wasmPluginId).flatMap {
       case Some(_) => ().vfuture
       case None => {
         env.datastores.wasmPluginsDataStore.set(WasmPlugin(
           id = JsModulePlugin.wasmPluginId,
-          name = "Cloud APIM - Dynamic Js Module Runtime",
-          description = "This plugin provides the runtime for the Dynamic Js Module Runtime plugin from Cloud APIM",
+          name = "Clever Cloud - Dynamic Js Module Runtime",
+          description = "This plugin provides the runtime for the Dynamic Js Module Runtime plugin from Clever Cloud",
           config = WasmConfig(
             source = WasmSource(WasmSourceKind.ClassPath, "wasm/otoroshi-plugin-dynamic-js-modules-runtime.wasm", Json.obj()),
             memoryPages = 200,
@@ -488,7 +502,7 @@ class JsModulePlugin extends NgAccessValidator with NgRequestTransformer with Ng
             case Some((vm, localConfig)) =>
               vm.call(
                 WasmFunctionParameters.ExtismFuntionCall(
-                  "cloud_apim_module_plugin_execute_on_validate",
+                  "clever_cloud_module_plugin_execute_on_validate",
                   Json.obj(
                     "code" -> code,
                     "env" -> pluginConfig.env,
@@ -550,7 +564,7 @@ class JsModulePlugin extends NgAccessValidator with NgRequestTransformer with Ng
             case Some((vm, localConfig)) =>
               vm.call(
                 WasmFunctionParameters.ExtismFuntionCall(
-                  "cloud_apim_module_plugin_execute_on_backend_call",
+                  "clever_cloud_module_plugin_execute_on_backend_call",
                   Json.obj(
                     "code" -> code,
                     "env" -> pluginConfig.env,
@@ -609,7 +623,7 @@ class JsModulePlugin extends NgAccessValidator with NgRequestTransformer with Ng
             case Some((vm, localConfig)) =>
               vm.call(
                 WasmFunctionParameters.ExtismFuntionCall(
-                  "cloud_apim_module_plugin_execute_on_request",
+                  "clever_cloud_module_plugin_execute_on_request",
                   Json.obj(
                     "code" -> code,
                     "env" -> pluginConfig.env,
@@ -680,7 +694,7 @@ class JsModulePlugin extends NgAccessValidator with NgRequestTransformer with Ng
             case Some((vm, localConfig)) =>
               vm.call(
                 WasmFunctionParameters.ExtismFuntionCall(
-                  "cloud_apim_module_plugin_execute_on_response",
+                  "clever_cloud_module_plugin_execute_on_response",
                   Json.obj(
                     "code" -> code,
                     "env" -> pluginConfig.env,
@@ -749,7 +763,7 @@ class JsModulePlugin extends NgAccessValidator with NgRequestTransformer with Ng
               case Some((vm, localConfig)) =>
                 vm.call(
                   WasmFunctionParameters.ExtismFuntionCall(
-                    "cloud_apim_module_plugin_execute_on_error",
+                    "clever_cloud_module_plugin_execute_on_error",
                     Json.obj(
                       "code" -> code,
                       "env" -> pluginConfig.env,

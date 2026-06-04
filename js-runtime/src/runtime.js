@@ -217,7 +217,7 @@ function eval_source(src, module, env, externalApiUrl, externalApiHeaders) {
   return eval(code);
 }
 
-function cloud_apim_module_plugin_execute(phase, idx) {
+function clever_cloud_module_plugin_execute(phase, idx) {
   try {
     const inputStr = Host.inputString();
     const inputJson = JSON.parse(inputStr);
@@ -276,35 +276,35 @@ function cloud_apim_module_plugin_execute(phase, idx) {
   }
 }
 
-function cloud_apim_module_plugin_execute_on_validate() {
-  cloud_apim_module_plugin_execute('on_validate');
+function clever_cloud_module_plugin_execute_on_validate() {
+  clever_cloud_module_plugin_execute('on_validate');
 }
 
-function cloud_apim_module_plugin_execute_on_request() {
-  cloud_apim_module_plugin_execute('on_request');
+function clever_cloud_module_plugin_execute_on_request() {
+  clever_cloud_module_plugin_execute('on_request');
 }
 
-function cloud_apim_module_plugin_execute_on_backend_call() {
-  cloud_apim_module_plugin_execute('on_backend_call');
+function clever_cloud_module_plugin_execute_on_backend_call() {
+  clever_cloud_module_plugin_execute('on_backend_call');
 }
 
-function cloud_apim_module_plugin_execute_on_response() {
-  cloud_apim_module_plugin_execute('on_response');
+function clever_cloud_module_plugin_execute_on_response() {
+  clever_cloud_module_plugin_execute('on_response');
 }
 
-function cloud_apim_module_plugin_execute_on_error() {
-  cloud_apim_module_plugin_execute('on_error');
+function clever_cloud_module_plugin_execute_on_error() {
+  clever_cloud_module_plugin_execute('on_error');
 }
 
-function cloud_apim_module_plugin_execute_user_function() {
-  cloud_apim_module_plugin_execute('main');
+function clever_cloud_module_plugin_execute_user_function() {
+  clever_cloud_module_plugin_execute('main');
 }
 
 module.exports = { 
-  cloud_apim_module_plugin_execute_on_validate,
-  cloud_apim_module_plugin_execute_on_request,
-  cloud_apim_module_plugin_execute_on_backend_call,
-  cloud_apim_module_plugin_execute_on_response,
-  cloud_apim_module_plugin_execute_on_error,
-  cloud_apim_module_plugin_execute_user_function
+  clever_cloud_module_plugin_execute_on_validate,
+  clever_cloud_module_plugin_execute_on_request,
+  clever_cloud_module_plugin_execute_on_backend_call,
+  clever_cloud_module_plugin_execute_on_response,
+  clever_cloud_module_plugin_execute_on_error,
+  clever_cloud_module_plugin_execute_user_function
 };
